@@ -251,7 +251,7 @@ public final class Utils {
         // Unlike arrayNode, always expects a ':'
         // Regardless of value position, always preceded by a member name and colon
         private int objectNode(int offset, List<String> pathParts) {
-            offset--; // Walk past ':'
+            offset = walkWhitespace(offset - 1); // Walk past ':' and whitespace
             int depth = 0;
             int nameStart = 0;
             int nameEnd = 0;

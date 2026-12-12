@@ -23,7 +23,7 @@
 
 /*
  * @test
- * @bug 8381976
+ * @bug 8381976 8398694
  * @summary Unit tests for access methods.
  * @modules jdk.incubator.json
  * @run junit TestAccess
@@ -38,6 +38,9 @@ import jdk.incubator.json.JsonString;
 import jdk.incubator.json.JsonValue;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.FieldSource;
 
 import java.util.List;
 import java.util.Optional;
@@ -117,6 +120,32 @@ public class TestAccess {
         assertEquals("JsonNumber is not a JsonBoolean. Path: \"{obj{z\". Location: line 6, position 31.",
                 assertThrows(JsonValueException.class,
                         () -> JSON_ROOT_OBJECT.get("obj").get("z").asBoolean()).getMessage());
+    }
+
+    static List<Arguments> MEMBER_LOCATION_CASES = List.of(
+            Arguments.of("{\"x\": 1}", 0, 6),
+            Arguments.of("{\"x\" \t\r: 1}", 0, 9),
+            Arguments.of("{\"x\"\n: 1}", 1, 2),
+            Arguments.of("{\"x\"\r\n: 1}", 1, 2),
+            Arguments.of("{\"x\"\n \n  : 1}", 2, 4),
+            Arguments.of("{\"x\":\n  1}", 1, 2),
+            Arguments.of("{\"x\"\n:\n  1}", 2, 2),
+            Arguments.of("{\"a\"\n: 0, \"x\": 1}", 1, 10));
+
+    @ParameterizedTest
+    @FieldSource("MEMBER_LOCATION_CASES")
+    void memberLocationTest(String json, int line, int position) {
+        var value = Json.parse(json).get("x");
+        assertEquals("JsonNumber is not a JsonString. Path: \"{x\". Location: line %d, position %d."
+                        .formatted(line, position),
+                assertThrows(JsonValueException.class, value::asString).getMessage());
+    }
+
+    @Test
+    void nestedMemberLocationTest() {
+        var value = Json.parse("{\"outer\"\n:\n {\"x\"\r\n : 1}}").get("outer").get("x");
+        assertEquals("JsonNumber is not a JsonString. Path: \"{outer{x\". Location: line 3, position 3.",
+                assertThrows(JsonValueException.class, value::asString).getMessage());
     }
 
     @Test
